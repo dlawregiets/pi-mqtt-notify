@@ -36,12 +36,14 @@ export default function (pi: ExtensionAPI) {
 
   log.debug(`publishing to ${redactUrl(config.url)} on ${config.topic}`);
 
-  pi.on("session_start", () => {
+  pi.on("session_start", (_event, ctx) => {
     state = {};
+    if (ctx.hasUI) log.useUi((message, type) => ctx.ui.notify(message, type));
     publisher = createPublisher(cfg, log);
   });
 
   pi.on("session_shutdown", async () => {
+    log.useUi(undefined);
     const current = publisher;
     publisher = undefined;
     await current?.close();
