@@ -1,0 +1,38 @@
+{
+  "name": "pi-mqtt-notify",
+  "version": "0.1.0",
+  "description": "Publish MQTT notifications when Pi finishes a prompt or needs your input",
+  "type": "module",
+  "license": "MIT",
+  "keywords": [
+    "pi-package",
+    "pi",
+    "mqtt",
+    "notifications"
+  ],
+  "pi": {
+    "extensions": [
+      "./src/index.ts"
+    ]
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "mqtt": "^5.16.1"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "^1.6.0",
+    "@types/node": "^24.19.2",
+    "aedes": "^1.2.0",
+    "typescript": "^5.7.2",
+    "vitest": "^3.0.0"
+  }
+}
