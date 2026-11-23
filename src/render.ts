@@ -44,6 +44,15 @@ export interface NotificationInput {
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
+/** Title words per kind. The session ID never appears in a title. */
+const KIND_LABELS: Record<NotificationKind, string> = {
+  finished: "finished",
+  failed: "failed",
+  interrupted: "interrupted",
+  permission: "needs permission",
+  question: "needs an answer",
+};
+
 /** Turn one Pi event into the stable notification payload. */
 export function buildNotification(
   input: NotificationInput,
@@ -63,7 +72,7 @@ export function buildNotification(
     project: ctx.project,
     directory: ctx.session.directory,
     sessionID: ctx.session.sessionID,
-    title: headline(ctx.project, label, ctx.title),
+    title: headline(ctx.project, ctx.session.title, KIND_LABELS[input.kind], ctx.title),
     body: bodyFor(input.kind, ctx, label, summary),
   };
 
@@ -152,9 +161,9 @@ export function truncate(text: string, maxChars: number): string {
   return `${flat.slice(0, Math.max(0, maxChars - 1)).trimEnd()}…`;
 }
 
-function headline(project: string, label: string, suffix: string | undefined): string {
-  const parts = [project, label, suffix].filter((part): part is string => Boolean(part));
-  return truncate(parts.join(": "), 200);
+function headline(project: string, ...parts: (string | undefined)[]): string {
+  const all = [project, ...parts].filter((part): part is string => Boolean(part));
+  return truncate(all.join(": "), 200);
 }
 
 function toIso(ms: number | undefined): string {

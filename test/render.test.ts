@@ -48,6 +48,15 @@ describe("buildNotification", () => {
     );
     expect(n.summary).toBeUndefined();
   });
+
+  it("never puts the session ID in the title", () => {
+    const n = buildNotification(
+      { id: "1", event: "agent.settled", kind: "finished" },
+      { ...ctx, session: { sessionID: "ses_1", directory: "/x" } },
+    );
+    expect(n.title).toBe("pi-mqtt-notify: finished");
+    expect(n.title).not.toContain("ses_1");
+  });
 });
 
 describe("renderTopic", () => {
