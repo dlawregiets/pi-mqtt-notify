@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { redactUrl, resolveConfig } from "./config.ts";
+import { registerConfigCommand } from "./command.ts";
+import { loadConfig, redactUrl, type Config } from "./config.ts";
 import { createLogger, errorMessage, type Logger } from "./logger.ts";
 import { createPublisher, type Publisher } from "./publisher.ts";
 import { buildNotification, questionDetail, renderTopic, textOf } from "./render.ts";
@@ -16,30 +17,53 @@ interface RunState {
 }
 
 export default function (pi: ExtensionAPI) {
-  const { config, warnings, error } = resolveConfig();
-  const log = createLogger(config?.debug ?? false);
+  let log: Logger = createLogger(false);
 
-  for (const warning of warnings) log.warn(warning);
-
-  if (!config) {
-    log.warn(`disabled: ${error}`);
-    return;
-  }
-
-  // Enabled config, captured after the early return so closures keep the type.
-  const cfg = config;
+  // Enabled config, captured after loading so closures keep the type.
+  let cfg: Config | undefined;
 
   // The factory may run in invocations that never start a session, so the
   // broker connection is created on session_start and closed on shutdown.
   let publisher: Publisher | undefined;
   let state: RunState = {};
 
-  log.debug(`publishing to ${redactUrl(config.url)} on ${config.topic}`);
+  reload();
+  registerConfigCommand(pi, async () => {
+    const result = reload();
+    await reconnect();
+    return result;
+  });
+
+  /** Re-read the config file; reports whether publishing is now enabled. */
+  function reload(): { ok: boolean; message: string } {
+    log.useUi(undefined);
+    const { config: loaded, warnings, error } = loadConfig();
+    log = createLogger(loaded?.debug ?? false);
+
+    for (const warning of warnings) log.warn(warning);
+
+    cfg = loaded;
+    if (!loaded) {
+      log.warn(`disabled: ${error}`);
+      return { ok: false, message: `MQTT notifications disabled: ${error}` };
+    }
+
+    log.debug(`publishing to ${redactUrl(loaded.url)} on ${loaded.topic}`);
+    return { ok: true, message: `MQTT notifications enabled for ${redactUrl(loaded.url)}` };
+  }
+
+  /** Apply the current config to a live session: no config means no publisher. */
+  async function reconnect(): Promise<void> {
+    const current = publisher;
+    publisher = undefined;
+    await current?.close();
+    if (cfg) publisher = createPublisher(cfg, log);
+  }
 
   pi.on("session_start", (_event, ctx) => {
     state = {};
     if (ctx.hasUI) log.useUi((message, type) => ctx.ui.notify(message, type));
-    publisher = createPublisher(cfg, log);
+    if (cfg) publisher = createPublisher(cfg, log);
   });
 
   pi.on("session_shutdown", async () => {
@@ -98,7 +122,8 @@ export default function (pi: ExtensionAPI) {
     },
   ): void {
     const current = publisher;
-    if (!current) return;
+    if (!current || !cfg) return;
+    const active = cfg;
 
     try {
       const sessionManager = ctx.sessionManager;
@@ -119,12 +144,12 @@ export default function (pi: ExtensionAPI) {
           lastText: extra.lastText,
           errorMessage: extra.errorMessage,
           title: extra.title,
-          maxBodyChars: cfg.maxBodyChars,
-          maxSummaryChars: cfg.maxSummaryChars,
+          maxBodyChars: active.maxBodyChars,
+          maxSummaryChars: active.maxSummaryChars,
         },
       );
 
-      const topic = renderTopic(cfg.topic, {
+      const topic = renderTopic(active.topic, {
         kind: notification.kind,
         event: notification.event,
         project: notification.project,
@@ -152,6 +177,6 @@ function settledKind(aborted: boolean, stopReason: string | undefined): Notifica
   return "finished";
 }
 
-export type { Config, Qos } from "./config.ts";
+export type { Config, ConfigFile, Qos } from "./config.ts";
 export type { Notification, NotificationEvent, NotificationKind } from "./schema.ts";
 export type { Logger };

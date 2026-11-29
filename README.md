@@ -18,41 +18,74 @@ remote box.
 pi install ./pi-mqtt-notify        # or an absolute path
 ```
 
-Or try it for one invocation without touching settings:
-
-```sh
-PI_MQTT_URL=mqtt://127.0.0.1:1883 pi -e ./pi-mqtt-notify
-```
-
-Both read declarations from `~/.pi/agent/settings.json` (`pi install --local`
-writes `.pi/settings.json` instead). Run `npm install` in this directory once
-so the `mqtt` runtime dependency is present.
+`pi install` writes the declaration to `~/.pi/agent/settings.json` (`pi install
+--local` writes `.pi/settings.json` instead). Run `npm install` in this
+directory once so the `mqtt` runtime dependency is present.
 
 ## Configuration
 
-Pi extensions get no options object, so configuration comes from environment
-variables:
+Settings live in **`<agent-dir>/pi-mqtt-notify/config.json`** (`<agent-dir>` is
+`~/.pi/agent`, or `$PI_CODING_AGENT_DIR` when set). The file is created with
+defaults on first load; the extension stays disabled until `url` is set.
 
-| Variable | Default | Description |
+Edit it through the settings screen:
+
+```
+/mqtt-notify
+```
+
+```
+ MQTT notifications
+ ─────────────────────────────────────────
+ › Broker URL        mqtt://127.0.0.1:1883
+   Username          —
+   Password          ••••
+   Client ID         auto
+   Topic template    pi/{kind}
+   QoS               1
+   Retain            false
+   Protocol version  4
+   Test connection   —
+   Done
+ esc save & close · ↑↓ move · enter edit
+```
+
+Text rows open an editor pre-filled with the current value; Enter saves, Esc
+abandons. `QoS`, `Retain`, and `Protocol version` cycle. Every change is written
+immediately, and closing the screen reconnects (or disables) publishing without
+a `/reload`. `Test connection` opens one connection with the saved settings and
+reports the result in its own row.
+
+### Config keys
+
+| Key | Default | Description |
 | --- | --- | --- |
-| `PI_MQTT_URL` | — | Broker URL: `mqtt://`, `mqtts://`, `ws://`, `wss://`, `tcp://`, or `ssl://`. Required unless `PI_MQTT_HOST` is set. |
-| `PI_MQTT_HOST` | — | Broker host used to build a URL when `PI_MQTT_URL` is unset (may include a port). |
-| `PI_MQTT_PORT` | — | Port used with `PI_MQTT_HOST`; port `8883` selects `mqtts`. |
-| `PI_MQTT_USERNAME` | — | Broker username. |
-| `PI_MQTT_PASSWORD` | — | Broker password. |
-| `PI_MQTT_TOPIC` | `pi/{kind}` | Topic template. See [Topics](#topics). |
-| `PI_MQTT_QOS` | `1` | Publish QoS (0–2). QoS 1 is at-least-once. |
-| `PI_MQTT_RETAIN` | `false` | Set the MQTT retain flag. |
-| `PI_MQTT_INCLUDE_SUMMARY` | `true` | Include the final assistant text in `summary`. |
-| `PI_MQTT_MAX_BODY_CHARS` | `300` | Maximum `body` length (1–4000). |
-| `PI_MQTT_MAX_SUMMARY_CHARS` | `500` | Maximum `summary` length (0–4000; `0` disables it). |
-| `PI_MQTT_MAX_QUEUED_MESSAGES` | `100` | Messages buffered while offline (0–10000; `0` disables buffering). |
-| `PI_MQTT_RECONNECT_PERIOD_MS` | `5000` | Broker reconnect interval. `0` disables automatic reconnect. |
-| `PI_MQTT_CONNECT_TIMEOUT_MS` | `10000` | Connection timeout. |
-| `PI_MQTT_KEEPALIVE_SECONDS` | `60` | MQTT keepalive. `0` disables it. |
-| `PI_MQTT_PROTOCOL_VERSION` | `4` | MQTT protocol version (3.1.1 or 5). |
-| `PI_MQTT_CLIENT_ID` | `pi-<random>` | Full MQTT client ID. |
-| `PI_MQTT_DEBUG` | `false` | Log connection and publish details. |
+| `url` | — | Broker URL: `mqtt://`, `mqtts://`, `ws://`, `wss://`, `tcp://`, or `ssl://`. Required. |
+| `username` | `""` | Broker username. |
+| `password` | `""` | Broker password, stored in this file. |
+| `clientId` | `""` | Full MQTT client ID; empty means `pi-<random>`. |
+| `topic` | `pi/{kind}` | Topic template. See [Topics](#topics). |
+| `qos` | `1` | Publish QoS (0–2). QoS 1 is at-least-once. |
+| `retain` | `false` | Set the MQTT retain flag. |
+| `includeSummary` | `true` | Include the final assistant text in `summary`. |
+| `maxBodyChars` | `300` | Maximum `body` length (1–4000). |
+| `maxSummaryChars` | `500` | Maximum `summary` length (0–4000; `0` disables it). |
+| `maxQueuedMessages` | `100` | Messages buffered while offline (0–10000; `0` disables buffering). |
+| `reconnectPeriodMs` | `5000` | Broker reconnect interval. `0` disables automatic reconnect. |
+| `connectTimeoutMs` | `10000` | Connection timeout. |
+| `keepaliveSeconds` | `60` | MQTT keepalive. `0` disables it. |
+| `protocolVersion` | `4` | MQTT protocol version (4 = 3.1.1, 5 = MQTT 5). |
+| `debug` | `false` | Log connection and publish details. |
+
+Only the connection rows appear in `/mqtt-notify`; the tuning keys
+(`maxBodyChars`, timeouts, queue size, `debug`, …) are edited in the file and
+picked up on the next `/reload`. The file is written `0600` because it holds
+the broker password in plain text — the same trust level as any other credential
+in the agent directory.
+
+Out-of-range or wrong-typed values fall back to the defaults above with a
+warning; a missing or invalid `url` disables publishing and says why. Publishing
+disabled never breaks Pi.
 
 ## Triggers
 
@@ -70,7 +103,7 @@ notification.
 
 ## Topics
 
-`PI_MQTT_TOPIC` is a template with these variables:
+`topic` is a template with these variables:
 
 | Variable | Value |
 | --- | --- |
@@ -117,5 +150,8 @@ npm test          # config, payload, and an end-to-end broker round-trip
 npm run typecheck
 ```
 
-`test/extension.test.ts` starts an in-process MQTT broker (aedes), drives the
-extension through Pi's event handlers, and asserts on the received messages.
+`npm test` covers config loading and validation, field mapping, payload
+rendering, and an end-to-end broker round-trip. `test/extension.test.ts` starts
+an in-process MQTT broker (aedes), points `PI_CODING_AGENT_DIR` at a temp
+directory holding a `config.json`, drives the extension through Pi's event
+handlers, and asserts on the received messages.

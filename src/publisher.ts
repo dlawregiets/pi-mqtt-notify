@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { connect as defaultConnect, type MqttClient } from "mqtt";
+import { connect as defaultConnect, type IClientOptions, type MqttClient } from "mqtt";
 import type { Config } from "./config.ts";
 import { redactUrl } from "./config.ts";
 import { errorMessage, type Logger } from "./logger.ts";
@@ -27,18 +27,7 @@ export function createPublisher(config: Config, log: Logger): Publisher {
   let lastPublishError: string | undefined;
 
   try {
-    client = defaultConnect(config.url, {
-      clientId: config.clientId ?? `pi-${randomUUID().slice(0, 8)}`,
-      username: config.username,
-      password: config.password,
-      clean: true,
-      protocolVersion: config.protocolVersion,
-      reconnectPeriod: config.reconnectPeriodMs,
-      connectTimeout: config.connectTimeoutMs,
-      keepalive: config.keepaliveSeconds,
-      queueQoSZero: false,
-      resubscribe: false,
-    });
+    client = defaultConnect(config.url, connectionOptions(config));
     attach(client);
   } catch (error) {
     disabled = `failed to create MQTT client: ${errorMessage(error)}`;
@@ -162,4 +151,54 @@ export function createPublisher(config: Config, log: Logger): Publisher {
   }
 
   return { publish, close };
+}
+
+/**
+ * Try one connection and report the outcome for the settings screen.
+ * Never rejects and never leaves a client behind.
+ */
+export function testConnection(config: Config, timeoutMs = 5_000): Promise<string> {
+  return new Promise((resolve) => {
+    let settled = false;
+    let client: MqttClient | undefined;
+
+    const finish = (message: string) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try {
+        client?.end(true);
+      } catch {
+        // Already closed.
+      }
+      resolve(message);
+    };
+
+    const timer = setTimeout(() => finish(`timed out after ${timeoutMs}ms`), timeoutMs);
+
+    try {
+      client = defaultConnect(config.url, { ...connectionOptions(config), reconnectPeriod: 0 });
+    } catch (error) {
+      finish(`error: ${errorMessage(error)}`);
+      return;
+    }
+
+    client.once("connect", () => finish(`connected to ${redactUrl(config.url)}`));
+    client.once("error", (error) => finish(`error: ${errorMessage(error)}`));
+  });
+}
+
+function connectionOptions(config: Config): IClientOptions {
+  return {
+    clientId: config.clientId ?? `pi-${randomUUID().slice(0, 8)}`,
+    username: config.username,
+    password: config.password,
+    clean: true,
+    protocolVersion: config.protocolVersion,
+    reconnectPeriod: config.reconnectPeriodMs,
+    connectTimeout: config.connectTimeoutMs,
+    keepalive: config.keepaliveSeconds,
+    queueQoSZero: false,
+    resubscribe: false,
+  };
 }
