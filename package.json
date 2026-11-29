@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Publish MQTT notifications when Pi finishes a prompt or needs your input",
   "type": "module",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "keywords": [
     "pi-package",
     "pi",
