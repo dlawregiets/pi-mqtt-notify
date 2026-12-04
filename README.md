@@ -14,13 +14,28 @@ remote box.
 
 ## Install
 
+From npm:
+
+```sh
+pi install npm:pi-mqtt-notify
+```
+
+From git:
+
+```sh
+pi install git:github.com/dlawregiets/pi-mqtt-notify
+```
+
+From a local checkout:
+
 ```sh
 pi install ./pi-mqtt-notify        # or an absolute path
 ```
 
 `pi install` writes the declaration to `~/.pi/agent/settings.json` (`pi install
---local` writes `.pi/settings.json` instead). Run `npm install` in this
-directory once so the `mqtt` runtime dependency is present.
+--local` writes `.pi/settings.json` instead). Pi installs the `mqtt` runtime
+dependency for npm and git sources. For a local checkout, run `npm install` in
+that directory once yourself.
 
 ## Configuration
 
