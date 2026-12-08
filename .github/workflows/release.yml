@@ -1,0 +1,102 @@
+name: Release
+
+# Runs on a push to main only. A pushed tag changes nothing.
+# Act only when the head commit is a release commit: "release: vX.Y.Z".
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: "startsWith(github.event.head_commit.message, 'release: v')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Check the release commit
+        run: |
+          set -euo pipefail
+          readonly pattern='^release: v[0-9]+\.[0-9]+\.[0-9]+$'
+
+          subject="$(git log -1 --format=%s)"
+          if [[ ! "$subject" =~ $pattern ]]; then
+            echo "::error::Not a release commit: '$subject'"
+            exit 1
+          fi
+          version="${subject#release: v}"
+
+          # The commit subject is the version that gets built.
+          file="$(node -p "require('./package.json').version")"
+          if [[ "$version" != "$file" ]]; then
+            echo "::error::Subject says v$version, package.json $file"
+            exit 1
+          fi
+
+          if ! grep -q "^## \[$version\]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no section for $version"
+            exit 1
+          fi
+
+          pending="$(awk '/^## \[Unreleased\]/{f=1;next} /^## \[/{f=0} f' \
+            CHANGELOG.md | sed '/^[[:space:]]*$/d')"
+          if [[ -n "$pending" ]]; then
+            echo "::error::[Unreleased] is not empty; run make release"
+            exit 1
+          fi
+
+          # A tag on another commit means the version was reused. A tag on
+          # this commit means a re-run, which is allowed.
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            tagged="$(git rev-list -n1 "v$version")"
+            if [[ "$tagged" != "$GITHUB_SHA" ]]; then
+              echo "::error::v$version already tags $tagged, not $GITHUB_SHA"
+              exit 1
+            fi
+            echo "v$version already tags this commit; re-running"
+          fi
+
+          echo "version=$version" >> "$GITHUB_ENV"
+
+      - run: npm ci
+
+      - run: npm run typecheck
+
+      - run: npm test
+
+      - name: Tag the release commit
+        run: |
+          set -euo pipefail
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null
+          then
+            exit 0
+          fi
+          git tag "v$version"
+          git push origin "v$version"
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if gh release view "v$version" >/dev/null 2>&1; then
+            exit 0
+          fi
+          awk -v heading="## [$version]" \
+            'index($0, heading) == 1 {f=1;next} /^## \[/{f=0} f' \
+            CHANGELOG.md | sed '/./,$!d' > notes.md
+          gh release create "v$version" --title "v$version" \
+            --notes-file notes.md
