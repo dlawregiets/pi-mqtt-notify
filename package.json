@@ -1,9 +1,14 @@
 {
   "name": "pi-mqtt-notify",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Publish MQTT notifications when Pi finishes a prompt or needs your input",
   "type": "module",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "github:dlawregiets/pi-mqtt-notify"
+  },
+  "homepage": "https://github.com/dlawregiets/pi-mqtt-notify#pi-mqtt-notify",
   "keywords": [
     "pi-package",
     "pi",
