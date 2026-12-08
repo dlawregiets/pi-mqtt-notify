@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-08
+
+_Backfilled from commit subjects._
+
+### Fixed
+
+- fix: audit findings, pin actions, add dependabot
+
+### Changed
+
+- ci: publish with npm trusted publishing
+- ci: add release and npm publish workflows
+
 ## [0.1.2] - 2026-12-07
 
 - No user-visible changes.
