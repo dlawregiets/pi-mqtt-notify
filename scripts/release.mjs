@@ -12,7 +12,7 @@
  * .github/workflows/release.yml from the release commit.
  */
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
@@ -179,6 +179,7 @@ const diff = (before, after) => {
     ],
     { encoding: "utf8" },
   );
+  rmSync(dir, { recursive: true, force: true });
   return result.stdout || `${CHANGELOG} is unchanged`;
 };
 

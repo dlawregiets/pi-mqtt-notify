@@ -1,6 +1,7 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
+import { errorMessage } from "./logger.ts";
 
 export type Qos = 0 | 1 | 2;
 
@@ -93,6 +94,8 @@ export function saveConfig(file: ConfigFile, agentDir?: string): void {
   const path = configPath(agentDir);
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, `${JSON.stringify(file, null, 2)}\n`, { mode: 0o600 });
+  // mode only applies on create; tighten a file that already existed.
+  chmodSync(path, 0o600);
 }
 
 /**
@@ -228,8 +231,4 @@ function integer(
   const clamped = Math.min(max, Math.max(min, value));
   if (clamped !== value) warnings.push(`${key} must be between ${min} and ${max}; using ${clamped}`);
   return clamped;
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

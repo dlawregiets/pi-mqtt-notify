@@ -66,11 +66,6 @@ afterAll(async () => {
   rmSync(agentDir, { recursive: true, force: true });
 });
 
-afterAll(async () => {
-  stopClient?.();
-  await closeBroker?.();  await new Promise((resolve) => server.close(resolve));
-});
-
 async function untilMessages(count: number): Promise<void> {
   const deadline = Date.now() + 5_000;
   while (received.length < count && Date.now() < deadline) {

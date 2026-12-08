@@ -18,11 +18,11 @@ jobs:
     if: "startsWith(github.event.head_commit.message, 'release: v')"
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 24
           cache: npm
@@ -100,3 +100,11 @@ jobs:
             CHANGELOG.md | sed '/./,$!d' > notes.md
           gh release create "v$version" --title "v$version" \
             --notes-file notes.md
+
+  # A tag pushed with GITHUB_TOKEN starts no workflow, so publish from here.
+  publish:
+    needs: release
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/publish.yml

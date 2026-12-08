@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_CONFIG } from "../src/config.ts";
+import { DEFAULT_CONFIG, type ConfigFile } from "../src/config.ts";
 import { applyField, fieldValue } from "../src/fields.ts";
 
 const base = { ...DEFAULT_CONFIG };
@@ -35,5 +35,11 @@ describe("fieldValue", () => {
     expect(fieldValue(base, "url")).toBe("—");
     expect(fieldValue(base, "clientId")).toBe("auto");
     expect(fieldValue(base, "retain")).toBe("false");
+  });
+
+  it("shows the clamped values the publisher will use", () => {
+    const junk = { ...base, qos: 9, protocolVersion: 3 } as unknown as ConfigFile;
+    expect(fieldValue(junk, "qos")).toBe("2");
+    expect(fieldValue(junk, "protocolVersion")).toBe("4");
   });
 });

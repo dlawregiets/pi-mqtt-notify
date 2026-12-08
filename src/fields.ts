@@ -56,11 +56,12 @@ export function fieldValue(file: ConfigFile, id: FieldId): string {
     case "clientId":
       return file.clientId || "auto";
     case "qos":
-      return String(file.qos);
+      // Show what publishing will use; loadConfig clamps the same range.
+      return String(Math.min(2, Math.max(0, file.qos)));
     case "retain":
       return String(file.retain);
     case "protocolVersion":
-      return String(file.protocolVersion);
+      return String(file.protocolVersion === 5 ? 5 : 4);
     case "url":
     case "username":
     case "topic":

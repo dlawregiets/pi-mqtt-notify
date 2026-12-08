@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { registerConfigCommand } from "./command.ts";
 import { loadConfig, redactUrl, type Config } from "./config.ts";
-import { createLogger, errorMessage, type Logger } from "./logger.ts";
+import { createLogger, errorMessage, type Logger, type NotifyType } from "./logger.ts";
 import { createPublisher, type Publisher } from "./publisher.ts";
 import { buildNotification, questionDetail, renderTopic, textOf } from "./render.ts";
 import type { NotificationDetail, NotificationKind } from "./schema.ts";
@@ -18,6 +18,9 @@ interface RunState {
 
 export default function (pi: ExtensionAPI) {
   let log: Logger = createLogger(false);
+
+  // The UI sink outlives a config reload; only the session owns it.
+  let notify: ((message: string, type: NotifyType) => void) | undefined;
 
   // Enabled config, captured after loading so closures keep the type.
   let cfg: Config | undefined;
@@ -36,7 +39,7 @@ export default function (pi: ExtensionAPI) {
 
   /** Re-read the config file; reports whether publishing is now enabled. */
   function reload(): { ok: boolean; message: string } {
-    log.useUi(undefined);
+    log.useUi(notify);
     const { config: loaded, warnings, error } = loadConfig();
     log = createLogger(loaded?.debug ?? false);
 
@@ -54,19 +57,21 @@ export default function (pi: ExtensionAPI) {
 
   /** Apply the current config to a live session: no config means no publisher. */
   async function reconnect(): Promise<void> {
-    const current = publisher;
-    publisher = undefined;
-    await current?.close();
-    if (cfg) publisher = createPublisher(cfg, log);
+    const previous = publisher;
+    // Swap before awaiting, so a settled prompt during the close is not lost.
+    publisher = cfg ? createPublisher(cfg, log) : undefined;
+    await previous?.close();
   }
 
   pi.on("session_start", (_event, ctx) => {
     state = {};
-    if (ctx.hasUI) log.useUi((message, type) => ctx.ui.notify(message, type));
+    notify = ctx.hasUI ? (message, type) => ctx.ui.notify(message, type) : undefined;
+    log.useUi(notify);
     if (cfg) publisher = createPublisher(cfg, log);
   });
 
   pi.on("session_shutdown", async () => {
+    notify = undefined;
     log.useUi(undefined);
     const current = publisher;
     publisher = undefined;
@@ -145,7 +150,7 @@ export default function (pi: ExtensionAPI) {
           errorMessage: extra.errorMessage,
           title: extra.title,
           maxBodyChars: active.maxBodyChars,
-          maxSummaryChars: active.maxSummaryChars,
+          maxSummaryChars: active.includeSummary ? active.maxSummaryChars : 0,
         },
       );
 
@@ -176,7 +181,3 @@ function settledKind(aborted: boolean, stopReason: string | undefined): Notifica
   if (stopReason === "error") return "failed";
   return "finished";
 }
-
-export type { Config, ConfigFile, Qos } from "./config.ts";
-export type { Notification, NotificationEvent, NotificationKind } from "./schema.ts";
-export type { Logger };

@@ -1,14 +1,14 @@
 name: Publish
 
-# Publishes to npm from a v* tag with npm trusted publishing (OIDC).
-# No npm token: GitHub issues a short-lived OIDC token per run.
-# Only the Release workflow creates those tags.
+# Publishes to npm with npm trusted publishing (OIDC). No npm token is used.
+# Called by the Release workflow for a release commit, after it made the tag.
+# npm checks the *calling* workflow's filename for a reusable workflow, so the
+# trusted publisher on npmjs.com must name release.yml, not this file.
 on:
-  push:
-    tags: ['v*']
+  workflow_call:
 
 concurrency:
-  group: publish-${{ github.ref }}
+  group: publish
   cancel-in-progress: false
 
 permissions:
@@ -19,34 +19,34 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       # npm >= 11.5.1 is required for trusted publishing; Node 24 ships it.
       # No cache: a poisoned cache would hand OIDC tokens to other code.
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
 
-      - name: Check the tag against the package version
+      - name: Check the tag against this commit
         run: |
           set -euo pipefail
+          version="$(node -p "require('./package.json').version")"
 
-          if [[ ! "$GITHUB_REF_NAME" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
-            echo "::error::$GITHUB_REF_NAME is not v<major>.<minor>.<patch>"
+          if ! git rev-parse -q --verify "refs/tags/v$version" >/dev/null
+          then
+            echo "::error::No tag v$version; only a tagged release publishes"
             exit 1
           fi
-          tag="${GITHUB_REF_NAME#v}"
-
-          # Publish the version the repository was tagged with.
-          file="$(node -p "require('./package.json').version")"
-          if [[ "$tag" != "$file" ]]; then
-            echo "::error::Tag $GITHUB_REF_NAME but package.json says $file"
+          if [[ "$(git rev-list -n1 "v$version")" != "$GITHUB_SHA" ]]; then
+            echo "::error::Tag v$version does not point at $GITHUB_SHA"
             exit 1
           fi
+          echo "publishing $version"
 
       - run: npm ci
 

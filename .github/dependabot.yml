@@ -1,0 +1,22 @@
+version: 2
+updates:
+  # Keeps the pinned action SHAs current; the PR title names the version.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      # One PR for routine bumps; majors still come on their own.
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
