@@ -1,6 +1,7 @@
 name: Publish
 
-# Publishes to npm with npm trusted publishing (OIDC). No npm token is used.
+# Stages a release on npm with trusted publishing (OIDC); no npm token is used.
+# A maintainer approves the staged version with 2FA to make it installable.
 # Called by the Release workflow for a release commit, after it made the tag.
 # npm checks the *calling* workflow's filename for a reusable workflow, so the
 # trusted publisher on npmjs.com must name release.yml, not this file.
@@ -46,7 +47,7 @@ jobs:
             echo "::error::Tag v$version does not point at $GITHUB_SHA"
             exit 1
           fi
-          echo "publishing $version"
+          echo "staging $version"
 
       - run: npm ci
 
@@ -54,5 +55,9 @@ jobs:
 
       - run: npm test
 
-      # Provenance is generated automatically for a trusted publisher.
-      - run: npm publish
+      # Staged publish: the workflow stages, a maintainer approves with 2FA.
+      # A trusted publisher always allows `npm stage publish`; provenance is
+      # generated automatically. Approve with `npm stage approve <stage-id>`
+      # (`npm stage list` shows pending versions), or from the npm web UI.
+      - name: Stage the release for publishing
+        run: npm stage publish

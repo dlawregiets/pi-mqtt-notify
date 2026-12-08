@@ -170,3 +170,33 @@ rendering, and an end-to-end broker round-trip. `test/extension.test.ts` starts
 an in-process MQTT broker (aedes), points `PI_CODING_AGENT_DIR` at a temp
 directory holding a `config.json`, drives the extension through Pi's event
 handlers, and asserts on the received messages.
+
+## Releasing
+
+The version lives in `package.json`. CI makes the tag; never tag by hand.
+
+```sh
+make release-dry     # next version, changelog diff, commit it would make
+make release         # release commit on main; tags nothing, pushes nothing
+git push             # the Release workflow tags the commit and opens a release
+```
+
+`make release` reads the commits since the last tag. `feat!` or a `BREAKING
+CHANGE:` footer raises the major version, `feat` the minor, anything else the
+patch. It moves what sits under `[Unreleased]` in `CHANGELOG.md` to the new
+version, or writes `- No user-visible changes.` when nothing was written there.
+It refuses to run off `main`, on a dirty tree, or with no commit to release.
+
+`make changelog` adds a section for any `v*` tag that has none.
+
+The Release workflow then **stages** the tagged version on npm with trusted
+publishing, so the repo holds no npm token. Staging is not publishing: approve
+the version with your 2FA code to make it installable.
+
+```sh
+npm stage list
+npm stage approve <stage-id>
+```
+
+A version nobody approves is never installable. That is the trade for having no
+token in the repo.
