@@ -1,6 +1,8 @@
 name: Publish
 
-# Publishes to npm from a v* tag. Only the Release workflow creates those tags.
+# Publishes to npm from a v* tag with npm trusted publishing (OIDC).
+# No npm token: GitHub issues a short-lived OIDC token per run.
+# Only the Release workflow creates those tags.
 on:
   push:
     tags: ['v*']
@@ -21,10 +23,13 @@ jobs:
         with:
           persist-credentials: false
 
+      # npm >= 11.5.1 is required for trusted publishing; Node 24 ships it.
+      # No cache: a poisoned cache would hand OIDC tokens to other code.
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
+          package-manager-cache: false
 
       - name: Check the tag against the package version
         run: |
@@ -49,6 +54,5 @@ jobs:
 
       - run: npm test
 
-      - run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      # Provenance is generated automatically for a trusted publisher.
+      - run: npm publish
