@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-22
+
+_Backfilled from commit subjects._
+
+### Changed
+
+- Merge pull request #11 from dlawregiets/dependabot/npm_and_yarn/multi-18fe2c586c
+- Merge pull request #10 from dlawregiets/dependabot/npm_and_yarn/aedes-2.1.0
+- Merge pull request #9 from dlawregiets/dependabot/npm_and_yarn/minor-and-patch-4fdfdf17af
+- Merge pull request #7 from dlawregiets/dependabot/npm_and_yarn/multi-7123de75fa
+- Merge pull request #4 from dlawregiets/dependabot/npm_and_yarn/vitest-5.1.2
+- Merge pull request #3 from dlawregiets/dependabot/npm_and_yarn/typescript-7.0.2
+- Merge pull request #2 from dlawregiets/dependabot/npm_and_yarn/types/node-26.6.11
+- Merge pull request #1 from dlawregiets/dependabot/npm_and_yarn/minor-and-patch-9a56f3b14f
+
 ## [0.1.4] - 2026-12-08
 
 _Backfilled from commit subjects._
